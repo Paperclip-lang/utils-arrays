@@ -1,5 +1,5 @@
 import { ArrayItemNotFound } from "../src/arrays";
-import extension { sort, map, filter, find, reduce } from "../src/arrays";
+import extension * from "../src/arrays";
 
 function main(): void {
     const values: i32[] = [4, 1, 3, 2];

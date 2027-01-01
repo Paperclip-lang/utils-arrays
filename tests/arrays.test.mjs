@@ -8,7 +8,7 @@ import test from "node:test";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 
-function run(t, source, expected) {
+function compile(t, source, command = "run") {
   const project = mkdtempSync(join(tmpdir(), "paper-utils-arrays-"));
   t.after(() => rmSync(project, { recursive: true, force: true }));
   const installed = join(project, "paper_modules", "@utils", "arrays");
@@ -17,21 +17,26 @@ function run(t, source, expected) {
   writeFileSync(join(project, "main.paper"), source);
 
   const compiler = process.env.PAPER_COMPILER ?? "paper";
-  const command = compiler.endsWith(".mjs") ? process.execPath : compiler;
+  const executable = compiler.endsWith(".mjs") ? process.execPath : compiler;
   const args = compiler.endsWith(".mjs") ? [compiler] : [];
-  const result = spawnSync(command, [...args, "run", "main.paper", "-O2"], {
+  const result = spawnSync(executable, [...args, command, "main.paper", "-O2"], {
     cwd: project,
     encoding: "utf8",
     timeout: 60_000,
   });
   assert.ifError(result.error);
+  return result;
+}
+
+function run(t, source, expected) {
+  const result = compile(t, source);
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.stdout.replaceAll("\r\n", "\n"), expected.join("\n") + "\n");
 }
 
 test("sort is stable and moves each managed element without copying it", t => {
   run(t, `
-    import extension { sort } from "@utils/arrays";
+    import extension * from "@utils/arrays";
     class Item {
       key: i32;
       label: string;
@@ -110,4 +115,57 @@ test("searches short-circuit, missing values throw, and reduce can own its accum
     "1", "2", "true", "1", "false", "1", "-1", "false", "true",
     "2", "No array item matched the predicate", "start:1:2:3", "41",
   ]);
+});
+
+test("throwing callbacks preserve exact checked errors and sort leaves the array intact", t => {
+  run(t, `
+    import extension { map, sort, forEach, reduce } from "@utils/arrays";
+    class BadInput extends Exception {}
+    class Unavailable extends Exception {}
+    function parse(value: i32): i32 throws BadInput, Unavailable {
+      if (value == 1) throw new BadInput("bad");
+      if (value == 2) throw new Unavailable("offline");
+      return value;
+    }
+    function compare(left: i32, right: i32): i32 throws BadInput {
+      if (left == 2 || right == 2) throw new BadInput("cannot compare 2");
+      return left - right;
+    }
+    function main(): void {
+      const values: i32[] = [3, 1, 2];
+      try {
+        try { values.map(value => parse(value)); }
+        catch (bad: BadInput) { print(bad.message); }
+      } catch (offline: Unavailable) { print(offline.message); }
+      try { values.sort((left, right) => compare(left, right)); }
+      catch (bad: BadInput) { print(bad.message); }
+      values.forEach(value => { print(value); });
+      try { print(values.reduce(0, (total, value) => total + parse(value))); }
+      catch (error: Exception) { print(error.message); }
+    }
+  `, ["bad", "cannot compare 2", "3", "1", "2", "bad"]);
+});
+
+test("filter rejects a resource copy and filterMove transfers the owners in order", t => {
+  const invalid = compile(t, `
+    import extension { filter } from "@utils/arrays";
+    class Tag { name: string; drop(): void { print(this.name); } }
+    function main(): void {
+      const tags: Tag[] = [new Tag("one")];
+      tags.filter(tag => true);
+    }
+  `, "check");
+  assert.equal(invalid.status, 1, invalid.stderr);
+  assert.match(invalid.stderr, /cannot copy a class with drop/);
+
+  run(t, `
+    import extension { filterMove } from "@utils/arrays";
+    class Tag { id: i32; drop(): void { print(this.id); } }
+    function main(): void {
+      const tags: Tag[] = [new Tag(1), new Tag(2), new Tag(3)];
+      const selected = (move tags).filterMove(tag => tag.id != 2);
+      print(selected[0].id);
+      print(selected[1].id);
+    }
+  `, ["2", "1", "3", "3", "1"]);
 });

@@ -1,7 +1,7 @@
 {
   "manifestVersion": 1,
   "name": "@utils/arrays",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "license": "Apache-2.0",
   "description": "Generic array methods for Paper, including stable sorting, mapping and searching.",
   "keywords": ["arrays", "collections", "sort"],
@@ -10,5 +10,8 @@
   "exports": {
     ".": "./src/arrays.paper"
   },
-  "files": ["src", "README.md", "LICENSE"]
+  "files": ["src", "README.md", "LICENSE"],
+  "engines": {
+    "paper": ">=0.12.0"
+  }
 }
