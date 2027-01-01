@@ -1,0 +1,14 @@
+{
+  "manifestVersion": 1,
+  "name": "@utils/arrays",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "description": "Generic array methods for Paper, including stable sorting, mapping and searching.",
+  "keywords": ["arrays", "collections", "sort"],
+  "repository": "https://github.com/Paperclip-lang/utils-arrays",
+  "main": "./src/arrays.paper",
+  "exports": {
+    ".": "./src/arrays.paper"
+  },
+  "files": ["src", "README.md", "LICENSE"]
+}

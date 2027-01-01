@@ -1,0 +1,123 @@
+export class ArrayItemNotFound extends Exception {}
+
+export function sort<T>(values: T[], compare: scoped (T, T) => i32): void {
+    const length = values.length;
+    if (length < 2) return;
+
+    // Move the right half out, then restore its original order before sorting it.
+    const reverseRun: T[] = [];
+    for (let i = length / 2; i < length; i++) {
+        const item = values.pop();
+        reverseRun.push(move item);
+    }
+    const right: T[] = [];
+    while (reverseRun.length != 0) {
+        const item = reverseRun.pop();
+        right.push(move item);
+    }
+
+    sort<T>(values, compare);
+    sort<T>(right, compare);
+
+    // Take the largest remaining element. Take from the right on ties so
+    // equal elements from the left come first when the merge is reversed.
+    while (values.length != 0 && right.length != 0) {
+        if (compare(values[values.length - 1], right[right.length - 1]) > 0) {
+            const item = values.pop();
+            reverseRun.push(move item);
+        } else {
+            const item = right.pop();
+            reverseRun.push(move item);
+        }
+    }
+    while (values.length != 0) {
+        const item = values.pop();
+        reverseRun.push(move item);
+    }
+    while (right.length != 0) {
+        const item = right.pop();
+        reverseRun.push(move item);
+    }
+    while (reverseRun.length != 0) {
+        const item = reverseRun.pop();
+        values.push(move item);
+    }
+}
+
+export function toSorted<T>(values: T[], compare: scoped (T, T) => i32): T[] {
+    const result = copy values;
+    sort<T>(result, compare);
+    return move result;
+}
+
+export function toReversed<T>(values: T[]): T[] {
+    const result: T[] = [];
+    let i = values.length;
+    while (i != 0) {
+        i--;
+        result.push(copy values[i]);
+    }
+    return move result;
+}
+
+export function map<T, U>(values: T[], transform: scoped (T) => U): U[] {
+    const result: U[] = [];
+    for (let i: usize = 0; i < values.length; i++) {
+        result.push(transform(values[i]));
+    }
+    return move result;
+}
+
+export function filter<T>(values: T[], predicate: scoped (T) => bool): T[] {
+    const result: T[] = [];
+    for (let i: usize = 0; i < values.length; i++) {
+        if (predicate(values[i])) result.push(copy values[i]);
+    }
+    return move result;
+}
+
+export function findIndex<T>(values: T[], predicate: scoped (T) => bool): isize {
+    for (let i: usize = 0; i < values.length; i++) {
+        if (predicate(values[i])) return i as isize;
+    }
+    return -1;
+}
+
+export function find<T>(values: T[], predicate: scoped (T) => bool): T throws ArrayItemNotFound {
+    const index = findIndex<T>(values, predicate);
+    if (index < 0) throw new ArrayItemNotFound("No array item matched the predicate");
+    return copy values[index as usize];
+}
+
+export function some<T>(values: T[], predicate: scoped (T) => bool): bool {
+    return findIndex<T>(values, predicate) >= 0;
+}
+
+export function every<T>(values: T[], predicate: scoped (T) => bool): bool {
+    for (let i: usize = 0; i < values.length; i++) {
+        if (!predicate(values[i])) return false;
+    }
+    return true;
+}
+
+export function forEach<T>(values: T[], visit: scoped (T) => void): void {
+    for (let i: usize = 0; i < values.length; i++) {
+        visit(values[i]);
+    }
+}
+
+export function reduce<T, U>(values: T[], initial: move U, combine: scoped (move U, T) => U): U {
+    let result = move initial;
+    for (let i: usize = 0; i < values.length; i++) {
+        result = combine(move result, values[i]);
+    }
+    return move result;
+}
+
+export function concat<T>(values: T[], tail: T[]): T[] {
+    const result = copy values;
+    for (let i: usize = 0; i < tail.length; i++) {
+        result.push(copy tail[i]);
+    }
+    return move result;
+}
